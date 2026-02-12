@@ -1,0 +1,70 @@
+name: build
+on:
+  workflow_dispatch:
+    inputs:
+      source_ref:
+        description: "Private source repo ref/commit to build"
+        required: true
+        type: string
+      artifact_name:
+        description: "Artifact name to upload"
+        required: false
+        default: "codex-gemini-storyboard"
+        type: string
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  storyboard:
+    name: Storyboard regression (logs + screenshots)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      CODEX_ARTIFACTS_BASE: ${{ github.workspace }}/artifacts
+      CARGO_TARGET_DIR: ${{ github.workspace }}/.cargo-target
+    steps:
+      - name: Configure SSH (deploy key)
+        env:
+          SOURCE_REPO_SSH_KEY: ${{ secrets.SOURCE_REPO_SSH_KEY }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$HOME/.ssh"
+          printf '%s' "$SOURCE_REPO_SSH_KEY" > "$HOME/.ssh/id_ed25519"
+          chmod 600 "$HOME/.ssh/id_ed25519"
+          ssh-keyscan github.com >> "$HOME/.ssh/known_hosts"
+          cat >> "$HOME/.ssh/config" <<'EOF'
+          Host github.com
+            HostName github.com
+            User git
+            IdentityFile ~/.ssh/id_ed25519
+            IdentitiesOnly yes
+            StrictHostKeyChecking yes
+          EOF
+
+      - name: Clone private source repo
+        run: |
+          set -euo pipefail
+          git clone git@github.com:FuChuZhao/codex-gemini-merge-src.git source
+          cd source
+          git checkout "${{ inputs.source_ref }}"
+
+      - uses: dtolnay/rust-toolchain@1.93
+
+      - name: Install Python deps (Pillow)
+        run: |
+          set -euo pipefail
+          python3 -m pip install --upgrade pip
+          python3 -m pip install pillow
+
+      - name: Build storyboard artifact
+        working-directory: source
+        run: bash tool/ci/build-storyboard.sh
+
+      - name: Upload storyboard artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: source/artifact/
+          retention-days: 1
