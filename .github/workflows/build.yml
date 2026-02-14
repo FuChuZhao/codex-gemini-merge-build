@@ -62,8 +62,18 @@ jobs:
         working-directory: source
         run: bash tool/ci/build-storyboard.sh
 
+      - name: Emit storyboard bundle (base64)
+        run: |
+          set -euo pipefail
+          tar -C source/artifact -czf storyboard-bundle.tgz .
+          echo "CODEX_ARTIFACT_BUNDLE_BEGIN"
+          base64 -w 4096 storyboard-bundle.tgz
+          echo ""
+          echo "CODEX_ARTIFACT_BUNDLE_END"
+          rm storyboard-bundle.tgz
+
       - name: Upload storyboard artifact
-        uses: actions/upload-artifact@v3
+        uses: actions/upload-artifact@v4
         with:
           name: ${{ inputs.artifact_name }}
           path: source/artifact/
