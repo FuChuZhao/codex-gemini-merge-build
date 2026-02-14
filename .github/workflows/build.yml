@@ -63,7 +63,7 @@ jobs:
         run: bash tool/ci/build-storyboard.sh
 
       - name: Upload storyboard artifact
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v3
         with:
           name: ${{ inputs.artifact_name }}
           path: source/artifact/
